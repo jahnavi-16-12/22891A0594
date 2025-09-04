@@ -3,28 +3,24 @@ import axios from 'axios';
 
 // Hardcoded API credentials as per requirements
 const API_CREDENTIALS = {
-  clientID: "YOUR_CLIENT_ID", // Replace with your actual Client ID
-  clientSecret: "YOUR_CLIENT_SECRET", // Replace with your actual Client Secret
-  rollNo: "22891A0594", // Replace with your actual Roll Number
-  name: "Guggilla Jahnavi Goud", // Replace with your actual Full Name
-  email: "jahnavigoud16@gmail.com", // Replace with your actual Email
+  clientID: "68066ac9-ab47-4e61-8bfc-98b186cb5669", 
+  clientSecret: "utbPUQNVRcYPsGWa", 
+  rollNo: "22891A0594", 
+  name: "Guggilla Jahnavi Goud", 
+  email: "jahnavigoud16@gmail.com", 
   accessCode: "YzuJeU"
 };
 
-const API_BASE_URL = 'http://20.244.56.144/evaluation-service';
+// Evaluation service (auth + logs) goes through CRA proxy
+const API_BASE_URL = '/evaluation-service';
+// URL service uses same-origin endpoints handled by your backend
+const SHORTENER_BASE_URL = '';
 let authToken = null;
 
 // Get authentication token
 export const getAuthToken = async () => {
   try {
-    const response = await axios.post(`${API_BASE_URL}/auth`, {
-      clientID: API_CREDENTIALS.clientID,
-      clientSecret: API_CREDENTIALS.clientSecret,
-      rollNo: API_CREDENTIALS.rollNo,
-      name: API_CREDENTIALS.name,
-      email: API_CREDENTIALS.email,
-      accessCode: API_CREDENTIALS.accessCode
-    });
+    const response = await axios.post(`${API_BASE_URL}/auth`, API_CREDENTIALS);
     
     authToken = response.data.access_token;
     return authToken;
@@ -40,18 +36,11 @@ export const Log = async (stack, level, pkg, message) => {
     if (!authToken) {
       await getAuthToken();
     }
-    
-    await axios.post(`${API_BASE_URL}/logs`, {
-      stack,
-      level,
-      pkg,
-      message
-    }, {
-      headers: {
-        'Authorization': `Bearer ${authToken}`,
-        'Content-Type': 'application/json'
-      }
-    });
+    await axios.post(
+      `${API_BASE_URL}/logs`,
+      { stack, level, pkg, message },
+      { headers: { Authorization: `Bearer ${authToken}` } }
+    );
   } catch (error) {
     console.error('Logging failed:', error);
   }
@@ -64,22 +53,18 @@ export const shortenUrl = async (originalUrl, validityPeriod = 30, preferredShor
       await getAuthToken();
     }
     
-    const response = await axios.post(`${API_BASE_URL}/shorten`, {
-      originalUrl,
-      validityPeriod,
-      preferredShortcode
-    }, {
-      headers: {
-        'Authorization': `Bearer ${authToken}`,
-        'Content-Type': 'application/json'
-      }
-    });
+    const response = await axios.post(
+      `/shorten`,
+      { originalUrl, validityPeriod, preferredShortcode },
+      { headers: { Authorization: `Bearer ${authToken}` } }
+    );
     
     await Log('frontend', 'info', 'url-shortener', `URL shortened successfully: ${originalUrl}`);
     return response.data;
   } catch (error) {
-    await Log('frontend', 'error', 'url-shortener', `Failed to shorten URL: ${error.message}`);
-    throw new Error('Failed to shorten URL');
+    const serverMsg = error?.response?.data?.message || error?.response?.data?.error || error?.message || 'Failed to shorten URL';
+    await Log('frontend', 'error', 'url-shortener', `Failed to shorten URL: ${serverMsg}`);
+    throw new Error(serverMsg);
   }
 };
 
@@ -90,17 +75,16 @@ export const getOriginalUrl = async (shortcode) => {
       await getAuthToken();
     }
     
-    const response = await axios.get(`${API_BASE_URL}/url/${shortcode}`, {
-      headers: {
-        'Authorization': `Bearer ${authToken}`
-      }
+    const response = await axios.get(`/url/${shortcode}`, {
+      headers: { Authorization: `Bearer ${authToken}` }
     });
     
     await Log('frontend', 'info', 'url-redirect', `URL retrieved for redirection: ${shortcode}`);
     return response.data;
   } catch (error) {
-    await Log('frontend', 'error', 'url-redirect', `Failed to get original URL: ${error.message}`);
-    throw new Error('Failed to get original URL');
+    const serverMsg = error?.response?.data?.message || error?.response?.data?.error || error?.message || 'Failed to get original URL';
+    await Log('frontend', 'error', 'url-redirect', `Failed to get original URL: ${serverMsg}`);
+    throw new Error(serverMsg);
   }
 };
 
@@ -111,17 +95,16 @@ export const getStatistics = async () => {
       await getAuthToken();
     }
     
-    const response = await axios.get(`${API_BASE_URL}/stats`, {
-      headers: {
-        'Authorization': `Bearer ${authToken}`
-      }
+    const response = await axios.get(`/stats`, {
+      headers: { Authorization: `Bearer ${authToken}` }
     });
     
     await Log('frontend', 'info', 'statistics', 'Statistics retrieved successfully');
     return response.data;
   } catch (error) {
-    await Log('frontend', 'error', 'statistics', `Failed to get statistics: ${error.message}`);
-    throw new Error('Failed to get statistics');
+    const serverMsg = error?.response?.data?.message || error?.response?.data?.error || error?.message || 'Failed to get statistics';
+    await Log('frontend', 'error', 'statistics', `Failed to get statistics: ${serverMsg}`);
+    throw new Error(serverMsg);
   }
 };
 

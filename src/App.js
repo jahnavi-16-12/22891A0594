@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import './index.css';
 import Navbar from './components/navbar';
-import UrlShortener from './components/url_shortener';
-import Statistics from './components/statistics';
+import { Routes, Route } from 'react-router-dom';
+import URLShortenerPage from './components/URLShortenerPage';
+import RedirectHandler from './components/RedirectHandler';
+import { getAuthToken, Log } from './services/api';
 
 // API Configuration
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || 'http://localhost:3001';
@@ -48,12 +50,19 @@ function App() {
   };
 
   useEffect(() => {
-    // Check for existing authentication
-    const token = localStorage.getItem('authToken');
-    if (token) {
-      setAuthToken(token);
-      setIsAuthenticated(true);
-    }
+    (async () => {
+      try {
+        const token = await getAuthToken();
+        if (token) {
+          localStorage.setItem('authToken', token);
+          setAuthToken(token);
+          setIsAuthenticated(true);
+          await Log('frontend','info','boot','Fetched auth token successfully');
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    })();
   }, []);
 
   return (
@@ -70,29 +79,10 @@ function App() {
       />
       
       <main className="container" style={{ padding: '2rem 1rem' }}>
-        {isAuthenticated ? (
-          <>
-            <UrlShortener 
-              authToken={authToken}
-              API_BASE_URL={API_BASE_URL}
-              log={log}
-            />
-            <Statistics 
-              authToken={authToken}
-              API_BASE_URL={API_BASE_URL}
-              log={log}
-            />
-          </>
-        ) : (
-          <div className="text-center py-12">
-            <h2 className="text-2xl font-bold text-gray-800 mb-4">
-              Welcome to URL Shortener
-            </h2>
-            <p className="text-gray-600">
-              Please log in to start shortening URLs
-            </p>
-          </div>
-        )}
+        <Routes>
+          <Route path="/" element={<URLShortenerPage />} />
+          <Route path=":code" element={<RedirectHandler />} />
+        </Routes>
       </main>
     </div>
   );
